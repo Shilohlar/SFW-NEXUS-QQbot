@@ -8,7 +8,8 @@ export async function closeCards() {
 
 export async function card(lines) {
   instance ??= chromium.launch({
-    channel: process.env.QQBOT_BROWSER || 'msedge',
+    ...(process.env.QQBOT_BROWSER_PATH ? { executablePath:process.env.QQBOT_BROWSER_PATH } :
+      { channel: process.env.QQBOT_BROWSER || 'msedge' }),
     headless: true, timeout: 8000
   }).catch(error => { instance = undefined; throw error })
   const browser = await instance

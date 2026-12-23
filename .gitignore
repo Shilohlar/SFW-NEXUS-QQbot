@@ -10,3 +10,7 @@ node_modules/
 *.jpg
 .DS_Store
 Thumbs.db
+state/
+group.json
+pending.json
+config.env

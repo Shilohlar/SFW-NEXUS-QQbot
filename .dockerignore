@@ -1,0 +1,11 @@
+*
+!package.json
+!pnpm-lock.yaml
+!bot.js
+!query.js
+!tools.js
+!group.js
+!card.js
+!smoke.js
+!test
+!test/*.js

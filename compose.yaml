@@ -1,0 +1,23 @@
+name: sfw-qqbot
+services:
+  bot:
+    build: .
+    image: sfw-qqbot:local
+    init: true
+    user: "1000:1000"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1.5
+    mem_limit: 1g
+    pids_limit: 160
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=200m
+    volumes:
+      - ./state:/state
+    env_file:
+      - path: ./config.env
+        required: false
+    logging:
+      options: {max-size: "4m", max-file: "2"}

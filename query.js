@@ -1,18 +1,21 @@
 import { pathToFileURL } from 'node:url'
+import { publicTable, essence, refinement, battles } from './tools.js'
 
 const base = 'https://sfwnexus.com'
-const paths = { schedule: '/api/calendar', catalog: '/community/catalog.json', atlas: '/community/atlas.json' }
+const paths = { schedule: '/api/calendar', catalog: '/community/catalog.json', atlas: '/community/atlas.json',
+  essence:'/essence/', gear:'/refinement/', feed:'/api/feed?scope=public' }
 const cache = new Map()
 export function load(key) {
   if (!Object.hasOwn(paths, key)) throw Error('Unknown source')
   const hit = cache.get(key)
   if (hit && hit.until > Date.now()) return hit.value
   const value = fetch(base + paths[key], { signal: AbortSignal.timeout(12000), redirect: 'error' })
-    .then(r => {
+    .then(async r => {
       if (!r.ok) throw Error('Source unavailable')
+      if (key==='essence' || key==='gear') return publicTable(await r.text(),key==='gear'?'GEAR':'DATA')
       return r.json()
     }).catch(err => { cache.delete(key); throw err })
-  cache.set(key, { value, until: Date.now() + (key === 'schedule' ? 60000 : 3600000) })
+  cache.set(key, { value, until: Date.now() + (['schedule','feed'].includes(key) ? 60000 : 3600000) })
   return value
 }
 
@@ -20,8 +23,9 @@ const time = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 })
 const date = t => t == null ? '待公布' : time.format(t)
-const help = ['终末地查询帮助', '/活动　/即将结束　/卡池', '/版本日历　/活动 关键词', '/干员 大潘　/武器 宏愿', '翻页示例　/版本日历 第2页']
-const commands = /^[/／](帮助|日历|版本日历|当期活动|活动|卡池|即将结束|干员|武器)(?:\s+(.+?))?$/u
+const help = ['终末地查询帮助', '/活动　/即将结束　/卡池', '/版本日历　/活动 关键词', '/干员 大潘　/武器 宏愿',
+  '/基质 寒夜幽影 聚合工业', '/反查 敏捷提升 攻击提升 迸发', '/精锻 险关装甲　/查轴 大潘', '翻页示例　/版本日历 第2页']
+const commands = /^[/／](帮助|日历|版本日历|当期活动|活动|卡池|即将结束|干员|武器|基质|反查|精锻|查轴)(?:\s+(.+?))?$/u
 
 function paginate(title, rows, page, cmd) {
   if (!rows.length) return [title, '暂无符合条件的记录']
@@ -95,6 +99,9 @@ export async function query(message, source = load, now = Date.now()) {
   const key = parts[1].trim()
   const page = Number(parts[2] || 1)
   const cmd = '/'+kind+(key?' '+key:'')
+  if (kind==='基质'||kind==='反查') return paginate(...essence(await source('essence'),key,kind==='反查'),page,cmd)
+  if (kind==='精锻') return paginate(...refinement(await source('gear'),key),page,cmd)
+  if (kind==='查轴') return paginate(...battles(await source('feed'),key),page,cmd)
   if (kind === '干员' || kind === '武器') return lookup(kind, key, page, cmd, source)
   return schedule(await source('schedule'), kind, key, page, cmd, now)
 }

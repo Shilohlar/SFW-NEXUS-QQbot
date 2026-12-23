@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url'
 import { QQBot } from '@tencent-connect/qqbot-nodejs'
 import { query } from './query.js'
 import { card, closeCards } from './card.js'
+import { groupGate } from './group.js'
 
 let rendering = 0
 export async function reply(bot, msg, { ask = query, render = card, pictures = process.env.QQBOT_IMAGES === '1' } = {}) {
@@ -25,14 +26,25 @@ export async function reply(bot, msg, { ask = query, render = card, pictures = p
   await bot.sendText(target, text.length > 1400 ? text.slice(0,1350)+'…\n请缩短查询范围，输入更完整的名称。' : text)
 }
 
+export function listen(bot, gate, options) {
+  bot.on('message', async (_ctx, msg) => {
+    try {
+      const action = gate(msg)
+      if (action === 'paired') await bot.sendText(msg.replyTarget, '测试群已接入 SFW NEXUS。发送 /帮助 查看指令。')
+      if (action === 'query') await reply(bot, msg, options)
+    } catch { console.error('处理群消息失败，请检查应用权限、配对状态和连接。') }
+  })
+}
+
 async function start() {
   const { QQBOT_APP_ID:appId, QQBOT_APP_SECRET:appSecret } = process.env
   if (!appId || !appSecret) throw Error('Missing configuration')
   const bot = new QQBot({ appId, appSecret })
-  bot.on('message', async (_ctx, msg) => {
-    try { await reply(bot, msg) }
-    catch { console.error('消息未能发出，请检查机器人权限和连接。') }
-  })
+  const gate = groupGate({ appId, dir:process.env.QQBOT_STATE_DIR, openid:process.env.QQBOT_GROUP_OPENID })
+  listen(bot, gate)
+  bot.on('ready', () => console.log('QQ 网关已就绪'))
+  bot.on('resumed', () => console.log('QQ 网关已恢复'))
+  bot.on('error', () => console.error('QQ 网关连接异常'))
   const stop = async () => {
     await bot.stop()
     await closeCards()
@@ -44,7 +56,7 @@ async function start() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   start().catch(() => {
-    console.error('启动失败，请检查 QQBOT_APP_ID、QQBOT_APP_SECRET 和网络连接。')
+    console.error('启动失败，请检查应用凭据、测试群配置和网络连接。')
     process.exitCode = 1
   })
 }
