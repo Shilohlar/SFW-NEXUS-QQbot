@@ -1,7 +1,7 @@
 {
   "name": "sfw-nexus-qqbot",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "description": "终末地 QQ 机器人，支持日历、图鉴、养成规划与社区跟练查询",

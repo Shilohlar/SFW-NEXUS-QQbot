@@ -1,10 +1,11 @@
 import { pathToFileURL } from 'node:url'
-import { publicTable, essence, refinement, community } from './tools.js'
+import { publicTable, essence, refinement, community, trends, workNumber } from './tools.js'
 import { dex, fuzzy } from './dex.js'
+import { equipment, enemy, stamina } from './field.js'
 
 const base = 'https://sfwnexus.com'
 const paths = { schedule: '/api/calendar', catalog: '/community/catalog.json', atlas: '/community/atlas.json',
-  essence:'/essence/', gear:'/refinement/', feed:'/api/feed?scope=public' }
+  extras:'/community/guide-gear.json', essence:'/essence/', gear:'/refinement/', feed:'/api/feed?scope=public' }
 const cache = new Map()
 async function request(path) {
   for(let attempt=0;attempt<2;attempt++){
@@ -35,13 +36,22 @@ const time = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 })
 const date = t => t == null ? '待公布' : time.format(t)
-const help = ['终末地 · 查询帮助',
-  '版本日程\n/活动　/即将结束　/卡池　/版本日历　/公告',
-  '干员与武器\n/干员 大潘　/武器 宏愿　/专武 洁尔佩塔\n/技能 诀 意 连携 专3　/潜能 小刻 3\n/关键等级 洁尔佩塔',
-  '养成规划\n/基质 寒夜幽影 聚合工业\n/反查 敏捷提升 攻击提升 迸发\n/精锻 险关装甲',
-  '社区与跟练\n/查轴 全满潜　/一图流 低潜\n/跟练 14　/一图流 15',
-  '查询支持翻页　/版本日历 第2页']
-const commands = /^[/／](帮助|日历|版本日历|当期活动|活动|卡池|即将结束|公告|干员|武器|专武|潜能|技能|关键等级|基质|反查|精锻|查轴|一图流|跟练)(?:\s+(.+?))?$/u
+const help = ['终末地 · 空间站指令帮助',
+  '版本日程\n/今日　/活动　/即将结束　/卡池　/版本日历　/公告\n/高难　/理智 143/360',
+  '干员档案\n/干员 大潘　/天赋 小刻　/后勤 佩丽卡\n/技能 诀 意 连携 专3　/潜能 小刻 3　/关键等级 诀',
+  '武器与装备\n/专武 洁尔佩塔　/武器 寒夜幽影 4 5 3 0潜\n/装备 长息 护甲　/套装 拓荒　/精锻 险关装甲',
+  '基质规划\n/基质 寒夜幽影 聚合工业\n/反查 敏捷提升 攻击提升 迸发',
+  '排轴与跟练\n/敌人 天鼓　/配队 小刻　/查轴 中潜　/一图流 低潜\n/跟练 14　/配装 14　/步骤 14 第2页',
+  '社区与基建\n/干员统计　/配装统计 小刻　/蓝图 武陵\n/练度　/导航　/版本日历 第2页']
+const commands = /^[/／](帮助|菜单|导航|练度|森空岛绑定|日历|版本日历|当期活动|活动|卡池|即将结束|公告|今日|高难|高难关卡|理智|干员|武器|专武|潜能|技能|关键等级|天赋|后勤|装备|套组|套装|敌人|基质|反查|精锻|查轴|一图流|跟练|配队|步骤|配装|配装统计|干员统计|蓝图)(?:\s+(.+?))?$/u
+const navigation=['SFW NEXUS · 站内导航',
+  '日历与图鉴　'+base+'/community/calendar.html',
+  '战斗排轴　'+base+'/community/#editor',
+  '制作一图流　'+base+'/community/guide.html',
+  '基质刷取　'+base+'/essence/','精锻规划　'+base+'/refinement/',
+  '公共交流区　'+base+'/community/#feed',
+  '基建蓝图库　'+base+'/community/#base',
+  '工业仿真　https://www.sfwnexus.com/factory/']
 
 function paginate(title, rows, page, cmd) {
   if (!rows.length) return [title, '暂无符合条件的记录']
@@ -76,14 +86,29 @@ function schedule(data, kind, key, page, cmd, now) {
     (!e.permanent && e.start != null && e.start < version.end &&
       Math.max(e.end ?? 0,e.exchangeEnd ?? 0,e.rewardEnd ?? 0) > version.start))
     .filter(e => kind !== '卡池' || ['角色寻访','武库申领'].includes(e.type))
+    .filter(e => !kind.startsWith('高难') || e.type==='高难挑战'||/战争回响|影拓丰碑/.test(e.title))
     .filter(e => fuzzy([e.title,e.up,e.type].join(' '),key))
     .map(e => ({ ...e, ...describe(e,now) }))
-    .filter(e => soon ? e.active && e.at <= now + 48*3600000 : calendar || key || e.active || e.state === '将开启')
+    .filter(e => soon ? e.active && e.at <= now + 48*3600000 :
+      calendar || kind==='今日' || key || e.active || e.state === '将开启' || kind.startsWith('高难')&&e.permanent)
     .sort((a,b) => calendar ? (a.start ?? Infinity)-(b.start ?? Infinity) :
       Number(!!b.active)-Number(!!a.active) || (a.at ?? Infinity)-(b.at ?? Infinity))
+  if(kind==='今日'){
+    const day=t=>Math.floor((t+8*3600000)/86400000)
+    const rows=items.flatMap(e=>[['开启',e.start],['结束',e.end],['兑换截止',e.exchangeEnd],['领奖截止',e.rewardEnd]]
+      .filter(([,t])=>t!=null&&day(t)===day(now))
+      .map(([label,t])=>({t,line:date(t)+' '+label+'　'+e.title+(e.estimated?'（暂定）':'')})))
+      .sort((a,b)=>a.t-b.t).map(r=>r.line)
+    if(!rows.length){
+      rows.push('今天没有新增或截止的日程。')
+      const next=items.filter(e=>e.at>now&&day(e.at)>day(now)).sort((a,b)=>a.at-b.at)[0]
+      if(next)rows.push('下次变动　'+date(next.at)+' '+(next.action||'开启')+'\n'+next.title+(next.estimated?'（暂定）':''))
+    }
+    return [...paginate('今日节点 · '+version.name,rows,page,cmd),'北京时间'+(data.stale?' · 缓存':'')+'　/活动 查看进行中活动']
+  }
   const rows = items.map(e => {
     const title = e.title + (e.up && !e.title.includes(e.up) ? ' · '+e.up : '')
-    const dates = calendar || key ? date(e.start)+(e.end?' — '+date(e.end):'') :
+    const dates = calendar || key || e.permanent ? date(e.start)+(e.end?' — '+date(e.end):'') :
       e.at ? date(e.at)+' '+(e.action || '开放') : '截止时间待公布'
     const extra = key ? [e.exchangeEnd && '兑换至 '+date(e.exchangeEnd), e.rewardEnd && '领奖至 '+date(e.rewardEnd),
       e.description?.slice(0,160), e.url].filter(Boolean).join('\n') : ''
@@ -99,15 +124,23 @@ export async function query(message, source = load, now = Date.now()) {
   const match = commands.exec(text)
   if (!match) return null
   const kind = match[1]
-  if (kind === '帮助') return help
+  if (kind === '帮助'||kind==='菜单') return help
+  if (kind==='导航')return navigation
+  if (kind==='练度'||kind==='森空岛绑定')return ['私人练度库',base+'/community/#profile',
+    '登录网站 → 森空岛 → 绑定账号或管理练度。仅在网站操作，请勿在群里发送验证码、登录凭据或角色卡。']
   const parts = (match[2] || '').match(/^(.*?)(?:\s*第(\d{1,3})页)?$/)
   const key = parts[1].trim()
   const page = Number(parts[2] || 1)
   const cmd = '/'+kind+(key?' '+key:'')
+  if(kind==='理智')return stamina(key,now,date)
+  if(kind==='敌人')return paginate(...enemy(await source('catalog'),key),page,cmd)
+  if(['装备','套装','套组'].includes(kind))return paginate(...await equipment(kind,key,source),page,cmd)
+  if(kind==='配队'||kind==='干员统计'||kind==='配装统计'||kind==='配装'&&!workNumber(key))
+    return paginate(...await trends(kind,key,source),page,cmd)
   if (kind==='基质'||kind==='反查') return paginate(...essence(await source('essence'),key,kind==='反查'),page,cmd)
   if (kind==='精锻') return paginate(...refinement(await source('gear'),key),page,cmd)
-  if (['查轴','一图流','跟练'].includes(kind)) return paginate(...await community(kind,key,source),page,cmd)
-  if (['干员','武器','技能','潜能','专武','关键等级'].includes(kind)) return paginate(...await dex(kind,key,source),page,cmd)
+  if (['查轴','一图流','跟练','步骤','配装','蓝图'].includes(kind)) return paginate(...await community(kind,key,source),page,cmd)
+  if (['干员','武器','技能','潜能','专武','关键等级','天赋','后勤'].includes(kind)) return paginate(...await dex(kind,key,source),page,cmd)
   if (kind==='公告') return notices(await source('schedule'),key,page,cmd)
   return schedule(await source('schedule'), kind, key, page, cmd, now)
 }

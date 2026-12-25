@@ -22,9 +22,11 @@ export async function card(lines) {
       *{box-sizing:border-box}
       body{margin:0;color:#132a40;font:23px/1.52 "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
       article{background:#eaf2f6;padding-bottom:1px}
-      header{background:radial-gradient(circle at 86% -40%,transparent 156px,#ffffff19 157px,transparent 159px,transparent 190px,#ffffff13 191px,transparent 193px),linear-gradient(112deg,#0c1b32,#105167);color:white;padding:25px 30px 31px;margin-bottom:19px}
+      header{background:radial-gradient(circle at 85% 90%,transparent 77px,#68d8f135 78px,transparent 79px,transparent 92px,#68d8f127 93px,transparent 94px),radial-gradient(ellipse at 83% 120%,#225881,transparent 70%),linear-gradient(112deg,#081225,#161932);color:white;padding:25px 30px 31px;margin-bottom:19px;position:relative;isolation:isolate}
+      header:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(1px 1px at 20% 30%,#cef,transparent) 0 0/73px 99px,radial-gradient(1px 1px at 30% 50%,white,transparent) 0 0/57px 67px,radial-gradient(2px 2px at 74% 40%,#7defe0,transparent) 0 0/135px 108px;opacity:.6}
+      header:after{content:"";position:absolute;left:30px;bottom:0;width:82px;height:6px;transform:skewX(-18deg);background:repeating-linear-gradient(90deg,#ffdc16 0 9px,transparent 9px 13px)}
       header>div{display:flex;align-items:center;justify-content:space-between}
-      b{color:#75efdd;font:900 17px Arial;letter-spacing:2px}
+      b{color:white;font:italic 900 18px Arial;letter-spacing:1px}
       b:before{content:"";display:inline-block;background:#ffdb39;width:7px;height:15px;transform:skew(-14deg);margin-right:10px}
       small{font:600 14px Arial;color:#b9d3e5;letter-spacing:2px}
       h1{font-size:32px;line-height:1.35;margin:17px 0 0;overflow-wrap:anywhere}
@@ -32,7 +34,7 @@ export async function card(lines) {
       p:before{content:counter(row,decimal-leading-zero);position:absolute;left:15px;top:20px;display:grid;place-items:center;width:33px;height:27px;background:#103049;color:#85f1e2;font:800 16px Arial;border-radius:5px}
       p:first-line{font-weight:700}
       p:last-child{margin-bottom:21px}
-      </style><article><header><div><b>SFW NEXUS</b><small>ENDFIELD　/　QQ BOT</small></div><h1></h1></header></article></html>`)
+      </style><article><header><div><b>SFW NEXUS</b><small>OUTPOST　/　01</small></div><h1></h1></header></article></html>`)
     await page.evaluate(([title, ...rows]) => {
       document.querySelector('h1').textContent = title
       for (const text of rows) {

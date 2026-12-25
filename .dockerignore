@@ -4,6 +4,7 @@
 !bot.js
 !query.js
 !dex.js
+!field.js
 !tools.js
 !group.js
 !card.js

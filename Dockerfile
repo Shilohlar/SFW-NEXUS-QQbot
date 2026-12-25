@@ -7,7 +7,7 @@ FROM node:24-alpine
 WORKDIR /app
 RUN apk add --no-cache chromium font-noto-cjk
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json bot.js query.js dex.js tools.js group.js card.js smoke.js ./
+COPY package.json bot.js query.js dex.js field.js tools.js group.js card.js smoke.js ./
 COPY test ./test
 ENV QQBOT_BROWSER_PATH=/usr/bin/chromium QQBOT_IMAGES=1 QQBOT_STATE_DIR=/state HOME=/tmp
 USER node
