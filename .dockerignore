@@ -3,6 +3,7 @@
 !pnpm-lock.yaml
 !bot.js
 !query.js
+!dex.js
 !tools.js
 !group.js
 !card.js

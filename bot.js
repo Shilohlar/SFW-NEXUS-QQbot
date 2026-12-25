@@ -12,7 +12,18 @@ export async function reply(bot, msg, { ask = query, render = card, pictures = p
   try { lines = await ask(msg.content) }
   catch { lines = ['公开数据暂不可用，请稍后重试。'] }
   if (!lines) return
-  if (pictures && rendering < 2 && lines.length > 1) {
+  const raw = lines[1]?.match(/^原图　(https:\/\/sfwnexus\.com\/api\/guide-image\?id=[1-9]\d{0,8})$/)
+  if (pictures && raw) {
+    try {
+      await bot.sendImage(target, { url:raw[1] })
+      return
+    } catch {
+      console.warn('一图流图片发送失败，改发作品链接。')
+    }
+  }
+  // Keep links selectable on phones.
+  const links = lines.some(line=>line.includes('https://'))
+  if (pictures && !links && rendering < 2 && lines.length > 1) {
     rendering++
     try {
       const buffer = await render(lines)
@@ -23,7 +34,14 @@ export async function reply(bot, msg, { ask = query, render = card, pictures = p
     } finally { rendering-- }
   }
   const text = lines.join('\n')
-  await bot.sendText(target, text.length > 1400 ? text.slice(0,1350)+'…\n请缩短查询范围，输入更完整的名称。' : text)
+  try {
+    await bot.sendText(target, text.length > 1400 ? text.slice(0,1350)+'…\n请缩短查询范围，输入更完整的名称。' : text)
+  } catch (error) {
+    if(!links || !pictures || rendering>=2)throw error
+    rendering++
+    try { await bot.sendImage(target, { buffer: await render(lines) }) }
+    finally { rendering-- }
+  }
 }
 
 export function listen(bot, gate, options) {

@@ -1,20 +1,32 @@
 import { pathToFileURL } from 'node:url'
-import { publicTable, essence, refinement, battles } from './tools.js'
+import { publicTable, essence, refinement, community } from './tools.js'
+import { dex, fuzzy } from './dex.js'
 
 const base = 'https://sfwnexus.com'
 const paths = { schedule: '/api/calendar', catalog: '/community/catalog.json', atlas: '/community/atlas.json',
   essence:'/essence/', gear:'/refinement/', feed:'/api/feed?scope=public' }
 const cache = new Map()
-export function load(key) {
+async function request(path) {
+  for(let attempt=0;attempt<2;attempt++){
+    try {
+      const response=await fetch(base+path,{signal:AbortSignal.timeout(12000),redirect:'error'})
+      if(response.status>=500)throw Error('Website unavailable')
+      return response
+    }catch(e){if(attempt)throw e}
+  }
+}
+export function load(key,id) {
+  if(key==='work'&&Number.isSafeInteger(id)&&id>0&&id<=999999999){
+    return request('/api/work?id='+id).then(r=>r.ok?r.json():null)
+  }
   if (!Object.hasOwn(paths, key)) throw Error('Unknown source')
   const hit = cache.get(key)
   if (hit && hit.until > Date.now()) return hit.value
-  const value = fetch(base + paths[key], { signal: AbortSignal.timeout(12000), redirect: 'error' })
-    .then(async r => {
-      if (!r.ok) throw Error('Source unavailable')
-      if (key==='essence' || key==='gear') return publicTable(await r.text(),key==='gear'?'GEAR':'DATA')
-      return r.json()
-    }).catch(err => { cache.delete(key); throw err })
+  const value = request(paths[key]).then(async r => {
+    if (!r.ok) throw Error('Source unavailable')
+    if (key==='essence' || key==='gear') return publicTable(await r.text(),key==='gear'?'GEAR':'DATA')
+    return r.json()
+  }).catch(err => { cache.delete(key); throw err })
   cache.set(key, { value, until: Date.now() + (['schedule','feed'].includes(key) ? 60000 : 3600000) })
   return value
 }
@@ -23,9 +35,13 @@ const time = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 })
 const date = t => t == null ? '待公布' : time.format(t)
-const help = ['终末地查询帮助', '/活动　/即将结束　/卡池', '/版本日历　/活动 关键词', '/干员 大潘　/武器 宏愿',
-  '/基质 寒夜幽影 聚合工业', '/反查 敏捷提升 攻击提升 迸发', '/精锻 险关装甲　/查轴 大潘', '翻页示例　/版本日历 第2页']
-const commands = /^[/／](帮助|日历|版本日历|当期活动|活动|卡池|即将结束|干员|武器|基质|反查|精锻|查轴)(?:\s+(.+?))?$/u
+const help = ['终末地 · 查询帮助',
+  '版本日程\n/活动　/即将结束　/卡池　/版本日历　/公告',
+  '干员与武器\n/干员 大潘　/武器 宏愿　/专武 洁尔佩塔\n/技能 诀 意 连携 专3　/潜能 小刻 3\n/关键等级 洁尔佩塔',
+  '养成规划\n/基质 寒夜幽影 聚合工业\n/反查 敏捷提升 攻击提升 迸发\n/精锻 险关装甲',
+  '社区与跟练\n/查轴 全满潜　/一图流 低潜\n/跟练 14　/一图流 15',
+  '查询支持翻页　/版本日历 第2页']
+const commands = /^[/／](帮助|日历|版本日历|当期活动|活动|卡池|即将结束|公告|干员|武器|专武|潜能|技能|关键等级|基质|反查|精锻|查轴|一图流|跟练)(?:\s+(.+?))?$/u
 
 function paginate(title, rows, page, cmd) {
   if (!rows.length) return [title, '暂无符合条件的记录']
@@ -35,22 +51,11 @@ function paginate(title, rows, page, cmd) {
     ...(n < pages ? ['下一页　'+cmd+' 第'+(n+1)+'页'] : [])]
 }
 
-async function lookup(kind, key, page, cmd, source) {
-  if (!key) return ['请输入名称', kind === '干员' ? '/干员 大潘' : '/武器 宏愿']
-  const isOp = kind === '干员'
-  const [catalog, atlas] = await Promise.all([source('catalog'), source('atlas')])
-  const all = Object.entries(isOp ? catalog.chars : catalog.weapons)
-  const matches = all.filter(([, v]) => v.name.toLowerCase().includes(key.toLowerCase()))
-  const exact = matches.find(([, v]) => v.name.toLowerCase() === key.toLowerCase())
-  if (!exact && matches.length !== 1) return paginate(kind+'查询', matches.map(([, v]) => v.name+' · '+v.type), page, cmd)
-  const [id, item] = exact || matches[0]
-  const info = atlas[id] || {}
-  const title = item.name + '　' + '★'.repeat(item.stars || info.stars || 0)
-  if (isOp) return [title, [info.job, info.element, item.type].filter(Boolean).join(' · '),
-    ...(info.main ? ['主能力 '+info.main+'　副能力 '+info.sub] : []),
-    ...item.skills.map((s,i) => ['普攻','战技','连携技','终结技'][i]+'　'+s)]
-  return [title, item.type, ...(info.attack ? ['满级基础攻击力 '+info.attack] : []),
-    ...(info.attrs || item.labels).map((attr,i) => '词条 '+(i+1)+'　'+attr)]
+function notices(data,key,page,cmd){
+  const news=data.official
+  const rows=(news?.notices||[]).filter(n=>fuzzy(n.title,key)).map(n=>
+    date(n.published)+'　'+n.title+(/^https:\/\/endfield\.hypergryph\.com\/news\/\d+$/.test(n.url)?'\n'+n.url:''))
+  return paginate('国服公告'+(news?.stale?' · 缓存':''),rows,page,cmd)
 }
 
 function describe(e, now) {
@@ -71,7 +76,7 @@ function schedule(data, kind, key, page, cmd, now) {
     (!e.permanent && e.start != null && e.start < version.end &&
       Math.max(e.end ?? 0,e.exchangeEnd ?? 0,e.rewardEnd ?? 0) > version.start))
     .filter(e => kind !== '卡池' || ['角色寻访','武库申领'].includes(e.type))
-    .filter(e => [e.title,e.up,e.type].join(' ').toLowerCase().includes(key.toLowerCase()))
+    .filter(e => fuzzy([e.title,e.up,e.type].join(' '),key))
     .map(e => ({ ...e, ...describe(e,now) }))
     .filter(e => soon ? e.active && e.at <= now + 48*3600000 : calendar || key || e.active || e.state === '将开启')
     .sort((a,b) => calendar ? (a.start ?? Infinity)-(b.start ?? Infinity) :
@@ -101,8 +106,9 @@ export async function query(message, source = load, now = Date.now()) {
   const cmd = '/'+kind+(key?' '+key:'')
   if (kind==='基质'||kind==='反查') return paginate(...essence(await source('essence'),key,kind==='反查'),page,cmd)
   if (kind==='精锻') return paginate(...refinement(await source('gear'),key),page,cmd)
-  if (kind==='查轴') return paginate(...battles(await source('feed'),key),page,cmd)
-  if (kind === '干员' || kind === '武器') return lookup(kind, key, page, cmd, source)
+  if (['查轴','一图流','跟练'].includes(kind)) return paginate(...await community(kind,key,source),page,cmd)
+  if (['干员','武器','技能','潜能','专武','关键等级'].includes(kind)) return paginate(...await dex(kind,key,source),page,cmd)
+  if (kind==='公告') return notices(await source('schedule'),key,page,cmd)
   return schedule(await source('schedule'), kind, key, page, cmd, now)
 }
 

@@ -1,12 +1,12 @@
 {
   "name": "sfw-nexus-qqbot",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
-  "description": "终末地 QQ 机器人，支持活动、卡池、版本日历和图鉴查询",
+  "description": "终末地 QQ 机器人，支持日历、图鉴、养成规划与社区跟练查询",
   "engines": { "node": ">=22.14" },
-  "scripts": { "start": "node bot.js", "query": "node query.js", "test": "node --test" },
+  "scripts": { "start": "node bot.js", "query": "node query.js", "test": "node --test", "smoke": "node smoke.js" },
   "dependencies": {
     "@tencent-connect/qqbot-nodejs": "1.1.0",
     "playwright-core": "1.62.1"
