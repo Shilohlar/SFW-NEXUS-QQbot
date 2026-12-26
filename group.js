@@ -44,6 +44,7 @@ export function groupGate({ dir, appId, openid, clock = Date.now }) {
       return 'paired'
     }
     if (active.appId !== appId || t.targetId !== active.id || !/^[/／]/.test(text) || /^[/／]接入/.test(text)) return
+    // 先按消息 ID 去重，避免平台重投同一条消息时重复占用回复额度。
     for (const [id, expires] of seen) if (expires <= now) seen.delete(id)
     if (seen.has(t.msgId)) return
     if (now >= refreshAt) { budget = 10; refreshAt = now + 10000 }

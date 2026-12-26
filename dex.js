@@ -86,6 +86,7 @@ export async function dex(kind,key,source) {
   if (kind==='潜能') {
     if (args.length>1 || (args.length && !/^[0-5]潜?$/.test(args[0]))) return usage
     const n=parseInt(args[0]??'5',10)
+    // 潜能效果逐级累加。查询三潜时要保留前两级已生效的效果。
     const rows=(info.potentials||[]).slice(0,n).map((p,i)=>'潜能 '+(i+1)+'　'+p.name+'\n'+p.text)
     return [item.name+' · '+n+' 潜',n?rows:['0 潜暂无潜能加成。']]
   }

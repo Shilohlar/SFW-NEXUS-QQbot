@@ -33,6 +33,7 @@ const statValue = (s, n) => Number(n.toFixed(4))+s.unit
 const bonus = name => bonuses.has(name) ? '三件套　'+bonuses.get(name) : ''
 export async function equipment(kind,key,source) {
   const [catalog,low] = await Promise.all([source('catalog'),source('extras')])
+  // 低等级装备单独收录在补充表。先按装备 ID 合并，套组数量与单件查询才能使用同一份清单。
   const all = Object.entries({...catalog.gear,...low.extra}).map(([id,g])=>({
     ...g,level:g.minimumLevel??low.levels?.[id]
   }))

@@ -16,6 +16,7 @@ async function request(path) {
     }catch(e){if(attempt)throw e}
   }
 }
+// 作品详情按 ID 即时读取，避免沿用撤回前的数据。公共表缓存请求本身，让同时到达的查询共用一次下载。
 export function load(key,id) {
   if(key==='work'&&Number.isSafeInteger(id)&&id>0&&id<=999999999){
     return request('/api/work?id='+id).then(r=>r.ok?r.json():null)

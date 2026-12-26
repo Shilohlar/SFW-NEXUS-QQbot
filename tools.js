@@ -128,6 +128,7 @@ async function sample(feed,source){
   const value=(async()=>{
     const teams=[]
     for(let i=0;i<recent.length;i+=3){
+      // 每批最多请求三份详情。个别作品撤回时仍可统计其余样本，整批失败则停止继续请求。
       const batch=await Promise.allSettled(recent.slice(i,i+3).map(async w=>{
         const d=await source('work',w.id)
         if(d?.id===w.id&&eligible(d,'battle')&&d.payload?.team?.length)
@@ -177,6 +178,7 @@ export async function trends(kind,key,source){
   const item=id=>catalog.gear?.[id]??extras.extra?.[id]
   function count(title,collect){
     const counts=new Map()
+    // 按干员出场次数计数。同一套组装备多件时，该次出场只贡献一次。
     for(const m of selected)for(const label of new Set(collect(m).filter(Boolean)))counts.set(label,(counts.get(label)||0)+1)
     const rows=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,5)
     return title+'\n'+(rows.map(([k,n])=>k+'　'+n+' 次 · '+percent(n,selected.length)).join('\n')||'暂无记录')

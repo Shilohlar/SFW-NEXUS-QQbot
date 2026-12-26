@@ -1,5 +1,6 @@
 import { chromium } from 'playwright-core'
 
+// 并发请求共享浏览器启动任务，每张卡片单独开页。启动失败后清空任务，让下一次查询重新尝试。
 let instance
 export async function closeCards() {
   const browser = await instance

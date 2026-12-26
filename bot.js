@@ -12,6 +12,7 @@ export async function reply(bot, msg, { ask = query, render = card, pictures = p
   try { lines = await ask(msg.content) }
   catch { lines = ['公开数据暂不可用，请稍后重试。'] }
   if (!lines) return
+  // 只把本站的作品原图地址交给 QQ 发送图片，普通链接留在文本里，方便用户直接打开。
   const raw = lines[1]?.match(/^原图　(https:\/\/sfwnexus\.com\/api\/guide-image\?id=[1-9]\d{0,8})$/)
   if (pictures && raw) {
     try {
